@@ -21,8 +21,8 @@ export function resposta(dados: unknown, status = 200) {
   return new Response(JSON.stringify(dados), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 }
 
-/** Cliente com a chave de serviço, apontado para uma área (schema) do banco integrado. */
-export function servico(area = "wfast"): Banco {
+/** Cliente com a chave de serviço. O wFAST é uma subárea da BK: as tabelas ficam na área equipe, com o prefixo wfast_. */
+export function servico(area = "equipe"): Banco {
   return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     db: { schema: area },
     auth: { persistSession: false, autoRefreshToken: false },
@@ -32,9 +32,9 @@ export function servico(area = "wfast"): Banco {
 // Versão da Graph API da Meta. Cada versão vale cerca de dois anos; ao trocar, teste o envio pela Área da Equipe.
 export const GRAPH = "https://graph.facebook.com/v23.0";
 
-/** Token da Meta de um bot (fica em wfast.segredos_bot, que só a chave de serviço lê). */
+/** Token da Meta de um bot (fica em equipe.wfast_segredos_bot, que só a chave de serviço lê). */
 export async function tokenDoBot(db: Banco, botId: string): Promise<string> {
-  const { data } = await db.from("segredos_bot").select("access_token").eq("bot_id", botId).maybeSingle();
+  const { data } = await db.from("wfast_segredos_bot").select("access_token").eq("bot_id", botId).maybeSingle();
   if (!data?.access_token) throw new Erro(400, "Este bot ainda não tem o token da Meta. Salve o token na Área da Equipe.");
   return data.access_token;
 }

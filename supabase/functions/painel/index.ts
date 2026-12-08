@@ -31,16 +31,16 @@ const ACOES: Record<string, (c: any, userId: string) => Promise<unknown>> = {
     const token = String(c.token || "").trim();
     if (token.length < 20 || /\s/.test(token)) throw new Erro(400, "Esse token não parece válido. Copie de novo na Meta.");
     const db = servico();
-    const { data: bot } = await db.from("bots").select("id").eq("id", c.bot_id).maybeSingle();
+    const { data: bot } = await db.from("wfast_bots").select("id").eq("id", c.bot_id).maybeSingle();
     if (!bot) throw new Erro(404, "Bot não encontrado.");
-    const { error } = await db.from("segredos_bot").upsert({ bot_id: bot.id, access_token: token, atualizado_em: new Date().toISOString() });
+    const { error } = await db.from("wfast_segredos_bot").upsert({ bot_id: bot.id, access_token: token, atualizado_em: new Date().toISOString() });
     if (error) throw new Erro(500, error.message);
     return { ok: true };
   },
 
   async testar(c) {
     const db = servico();
-    const { data: bot } = await db.from("bots").select("id, phone_number_id").eq("id", c.bot_id).maybeSingle();
+    const { data: bot } = await db.from("wfast_bots").select("id, phone_number_id").eq("id", c.bot_id).maybeSingle();
     if (!bot) throw new Erro(404, "Bot não encontrado.");
     if (!bot.phone_number_id) throw new Erro(400, "Preencha a identificação do número de telefone antes de testar.");
     const token = await tokenDoBot(db, bot.id);
@@ -56,16 +56,16 @@ const ACOES: Record<string, (c: any, userId: string) => Promise<unknown>> = {
     const texto = String(c.texto || "").trim();
     if (!texto) throw new Erro(400, "Escreva a mensagem.");
     const db = servico();
-    const { data: conv } = await db.from("conversas").select("*, bots(id, phone_number_id)").eq("id", c.conversa_id).maybeSingle();
+    const { data: conv } = await db.from("wfast_conversas").select("*, wfast_bots(id, phone_number_id)").eq("id", c.conversa_id).maybeSingle();
     if (!conv) throw new Erro(404, "Conversa não encontrada.");
     const desde = conv.ultima_entrada_em ? Date.now() - new Date(conv.ultima_entrada_em).getTime() : Infinity;
     if (desde > 24 * 3600000) {
       throw new Erro(400, "A janela de 24 horas da Meta fechou. Só dá para responder depois que o cliente mandar uma nova mensagem.");
     }
     const token = await tokenDoBot(db, conv.bot_id);
-    const wamid = await enviarTexto(token, conv.bots.phone_number_id, conv.wa_id, texto);
-    await db.from("mensagens").insert({ conversa_id: conv.id, direcao: "saida", autor: "equipe", user_id: userId, texto, wamid, status: "sent" });
-    await db.from("conversas").update({ estado: "atendente", responsavel: conv.responsavel || userId, nao_lidas: 0, ultima_em: new Date().toISOString() }).eq("id", conv.id);
+    const wamid = await enviarTexto(token, conv.wfast_bots.phone_number_id, conv.wa_id, texto);
+    await db.from("wfast_mensagens").insert({ conversa_id: conv.id, direcao: "saida", autor: "equipe", user_id: userId, texto, wamid, status: "sent" });
+    await db.from("wfast_conversas").update({ estado: "atendente", responsavel: conv.responsavel || userId, nao_lidas: 0, ultima_em: new Date().toISOString() }).eq("id", conv.id);
     return { ok: true };
   },
 };

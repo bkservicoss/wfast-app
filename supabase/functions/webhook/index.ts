@@ -29,7 +29,7 @@ type Msg = {
 const textoDe = (m: Msg) => m.text?.body || m.button?.text || m.interactive?.button_reply?.title || m.interactive?.list_reply?.title || "";
 
 async function historico(db: Banco, conversaId: number): Promise<Fala[]> {
-  const { data } = await db.from("mensagens").select("autor, texto").eq("conversa_id", conversaId)
+  const { data } = await db.from("wfast_mensagens").select("autor, texto").eq("conversa_id", conversaId)
     .order("criado_em", { ascending: false }).limit(12);
   return (data || []).reverse().map((m) => ({ papel: m.autor === "cliente" ? "cliente" : "bot", texto: m.texto }));
 }
@@ -38,32 +38,32 @@ async function processarMensagem(db: Banco, bot: Bot & Record<string, any>, resp
   const texto = textoDe(m);
   const agora = new Date();
 
-  let { data: conversa } = await db.from("conversas").select("*").eq("bot_id", bot.id).eq("wa_id", m.from).maybeSingle();
+  let { data: conversa } = await db.from("wfast_conversas").select("*").eq("bot_id", bot.id).eq("wa_id", m.from).maybeSingle();
   const nova = !conversa;
   if (nova) {
-    const r = await db.from("conversas").insert({ bot_id: bot.id, wa_id: m.from, nome }).select().single();
+    const r = await db.from("wfast_conversas").insert({ bot_id: bot.id, wa_id: m.from, nome }).select().single();
     if (r.error) { // outra entrega simultânea criou a conversa
-      conversa = (await db.from("conversas").select("*").eq("bot_id", bot.id).eq("wa_id", m.from).single()).data;
+      conversa = (await db.from("wfast_conversas").select("*").eq("bot_id", bot.id).eq("wa_id", m.from).single()).data;
     } else conversa = r.data;
   }
   if (!conversa) return;
 
   // Grava a entrada; se a Meta reenviou o mesmo evento, o wamid repetido barra aqui.
-  const ent = await db.from("mensagens").insert({ conversa_id: conversa.id, direcao: "entrada", autor: "cliente", texto: texto || `[${m.type}]`, wamid: m.id });
+  const ent = await db.from("wfast_mensagens").insert({ conversa_id: conversa.id, direcao: "entrada", autor: "cliente", texto: texto || `[${m.type}]`, wamid: m.id });
   if (ent.error) { if (ent.error.code !== "23505") console.error(ent.error); return; }
 
   const decisao = decidir({
     bot, respostas, agora, texto, temTexto: !!texto,
     conversa: { nova, estado: conversa.estado, ultima_em: nova ? null : conversa.ultima_em },
   });
-  await db.from("conversas").update({
+  await db.from("wfast_conversas").update({
     nome: nome || conversa.nome, ultima_entrada_em: agora.toISOString(), ultima_em: agora.toISOString(),
     nao_lidas: conversa.nao_lidas + (decisao.motivo === "com_atendente" ? 1 : 0),
   }).eq("id", conversa.id);
 
   if (!bot.ativo) return; // bot pausado: guarda a conversa e não responde
 
-  const token = (await db.from("segredos_bot").select("access_token").eq("bot_id", bot.id).maybeSingle()).data?.access_token;
+  const token = (await db.from("wfast_segredos_bot").select("access_token").eq("bot_id", bot.id).maybeSingle()).data?.access_token;
   if (!token) { console.error(`wFAST: bot ${bot.id} sem token da Meta`); return; }
 
   // Marca como lida (os dois tracinhos azuis). Falha aqui não atrapalha a resposta.
@@ -78,7 +78,7 @@ async function processarMensagem(db: Banco, bot: Bot & Record<string, any>, resp
   if (decisao.usarIA) {
     const fallback = [[bot.nao_entendi, montarMenu(bot, respostas)].filter(Boolean).join("\n\n")];
     try {
-      const cfg = await configIA(servico("equipe"));
+      const cfg = await configIA(servico());
       const resp = cfg ? await perguntarIA(cfg, instrucoesIA(bot as any, respostas), await historico(db, conversa.id)) : "";
       if (!resp) textos = fallback;
       else if (resp.includes(MARCA_ATENDENTE)) { textos = [bot.msg_atendente]; novoEstado = "atendente"; }
@@ -92,11 +92,11 @@ async function processarMensagem(db: Banco, bot: Bot & Record<string, any>, resp
   for (const t of textos.filter((x) => x.trim())) {
     try {
       const wamid = await enviarTexto(token, bot.phone_number_id, m.from, t);
-      await db.from("mensagens").insert({ conversa_id: conversa.id, direcao: "saida", autor, texto: t, wamid, status: "sent" });
+      await db.from("wfast_mensagens").insert({ conversa_id: conversa.id, direcao: "saida", autor, texto: t, wamid, status: "sent" });
     } catch (e) { console.error(e); }
   }
   if (novoEstado && novoEstado !== conversa.estado) {
-    await db.from("conversas").update({ estado: novoEstado, nao_lidas: novoEstado === "atendente" ? Math.max(1, conversa.nao_lidas) : 0 }).eq("id", conversa.id);
+    await db.from("wfast_conversas").update({ estado: novoEstado, nao_lidas: novoEstado === "atendente" ? Math.max(1, conversa.nao_lidas) : 0 }).eq("id", conversa.id);
   }
 }
 
@@ -107,12 +107,12 @@ async function processar(evento: any) {
       if (mudanca.field !== "messages") continue;
       const v = mudanca.value || {};
       for (const s of v.statuses || []) {
-        await db.from("mensagens").update({ status: s.status }).eq("wamid", s.id);
+        await db.from("wfast_mensagens").update({ status: s.status }).eq("wamid", s.id);
       }
       if (!v.messages?.length) continue;
-      const { data: bot } = await db.from("bots").select("*").eq("phone_number_id", v.metadata?.phone_number_id).maybeSingle();
+      const { data: bot } = await db.from("wfast_bots").select("*").eq("phone_number_id", v.metadata?.phone_number_id).maybeSingle();
       if (!bot) { console.warn(`wFAST: número ${v.metadata?.phone_number_id} sem bot cadastrado`); continue; }
-      const { data: respostas } = await db.from("respostas").select("*").eq("bot_id", bot.id);
+      const { data: respostas } = await db.from("wfast_respostas").select("*").eq("bot_id", bot.id);
       for (const m of v.messages as Msg[]) {
         const nome = (v.contacts || []).find((c: any) => c.wa_id === m.from)?.profile?.name || null;
         try { await processarMensagem(db, bot, (respostas || []) as Resposta[], m, nome); } catch (e) { console.error(e); }

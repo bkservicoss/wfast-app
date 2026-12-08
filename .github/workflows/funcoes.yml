@@ -1,0 +1,43 @@
+# Publica as Edge Functions do wFAST no banco integrado da BK Serviços & Sistemas (projeto nmrxdymgxqlgrgeizgso).
+# Cada função sobe com o prefixo da área: wfast-webhook (recebe a Meta) e wfast-painel (ações da Área da Equipe).
+# Precisa do Secret SUPABASE_ACCESS_TOKEN neste repositório (Supabase → Account → Access Tokens).
+name: Publicar Edge Functions
+
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/functions/**']
+  workflow_dispatch:
+
+jobs:
+  testar:
+    uses: ./.github/workflows/testes.yml
+
+  publicar:
+    needs: testar
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJETO: nmrxdymgxqlgrgeizgso
+      AREA: wfast
+      FUNCOES: "webhook painel"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Montar as funções com o prefixo da área
+        run: |
+          mkdir -p /tmp/bk/supabase/functions
+          cd /tmp/bk && supabase init --force >/dev/null
+          for f in $FUNCOES; do
+            cp -r "$GITHUB_WORKSPACE/supabase/functions/$f" "/tmp/bk/supabase/functions/$AREA-$f"
+          done
+          ls /tmp/bk/supabase/functions
+      - name: Publicar
+        working-directory: /tmp/bk
+        # As duas funções fazem a própria conferência: a Meta assina o webhook e o painel confere o login da equipe.
+        run: |
+          for f in $FUNCOES; do
+            supabase functions deploy "$AREA-$f" --project-ref "$PROJETO" --no-verify-jwt --use-api
+          done

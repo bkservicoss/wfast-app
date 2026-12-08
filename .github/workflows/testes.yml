@@ -1,0 +1,26 @@
+# Testes do motor do wFAST e das cópias do código compartilhado. Rodam a cada envio e antes de publicar as funções.
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Motor e cópias
+        run: node --test testes/*.test.mjs
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Tipos das funções
+        working-directory: supabase/functions
+        run: deno check webhook/index.ts painel/index.ts

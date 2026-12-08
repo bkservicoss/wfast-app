@@ -49,8 +49,9 @@ API oficial do WhatsApp (Cloud API da Meta) · Supabase Edge Functions (Deno/Typ
 | Webhook da Meta (`wfast-webhook`) | Pronto: confere a assinatura, grava conversas e mensagens, responde e marca como lida |
 | Respostas com IA | Prontas; usam a configuração de IA da BK |
 | Ações da equipe (`wfast-painel`) | Prontas: salvar token, testar conexão, responder conversa |
-| Tabelas do wFAST na área da BK (migração `011_wfast.sql` do `bkservicoss.github.io`) | Escrita; aplicar no banco integrado |
-| Tela na Área da Equipe | Pronta no `bkservicoss.github.io` (precisa da migração aplicada) |
+| Tabelas do wFAST na área da BK (migração `011_wfast.sql` do `bkservicoss.github.io`) | Aplicadas no banco integrado em 08/12/2026 |
+| Tela na Área da Equipe | No ar no `bkservicoss.github.io` |
+| Funções `wfast-webhook` e `wfast-painel` | Publicadas em 08/12/2026 (próximas publicações pela rotina, com o Secret `SUPABASE_ACCESS_TOKEN`) |
 | Arte (logo, símbolo e prévia 1200 × 630) | Pronta em `assets/` (base no dFAST, cores do WhatsApp) |
 | Conta e número na Meta | A fazer (seção 4) |
 | Site de apresentação | A fazer, no repositório `wfast` |
@@ -165,8 +166,9 @@ wfast-app/
 
 ## 11. Pendências
 
-- [ ] Aplicar a migração `011_wfast.sql` (`bkservicoss.github.io`)
-- [ ] Criar o Secret `SUPABASE_ACCESS_TOKEN` neste repositório e publicar as funções
+- [x] Aplicar a migração `011_wfast.sql` (`bkservicoss.github.io`)
+- [x] Publicar as funções pela primeira vez
+- [ ] Criar o Secret `SUPABASE_ACCESS_TOKEN` neste repositório (para as próximas publicações)
 - [ ] Criar o app na Meta, os secrets `WFAST_VERIFY_TOKEN` e `META_APP_SECRET` e ligar o webhook
 - [ ] Salvar a chave de IA da BK (Administrativo → IA), para as respostas com IA funcionarem
 - [ ] Primeiro bot: WhatsApp da BK

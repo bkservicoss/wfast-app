@@ -40,7 +40,7 @@ const DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"];
 
 /** Minúsculas, sem acentos e sem pontuação, com espaços simples. */
 export function normalizar(t: string): string {
-  return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+  return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, " ").trim();
 }
 
